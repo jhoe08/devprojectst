@@ -125,7 +125,7 @@ const steps = {
         { id: 30, steps_title: "Cashiering Unit", stage: "check_preparation", period: 2 },
         { id: 31, steps_title: "Accounting Section", stage: "ada_review", period: 1 },
         { id: 32, steps_title: "RED/RTD/Admin Chief", stage: "check_signing", period: 1 },
-        { id: 33, steps_title: "Cashiering Unit", stage: "release_payment", period: 1 }
+        { id: 33, steps_title: "Cashiering Unit s", stage: "release_payment", period: 1 }
     ],
     publicBidding: [
         // Purchase Request (PR) Preparation

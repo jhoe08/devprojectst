@@ -854,7 +854,7 @@ app.use(async (req, res, next) => {
   const sessionUser = req.session?.user;
 
   const [notifications, transactions, summaryTransaction, summaryEmployee, activities, summaryMarketScopes, filteredTransactions] = await Promise.all([
-    connection.retrieveNotifications(null, res.locals, sessionUser),
+    connection?.retrieveNotifications(null, res.locals, sessionUser),
     // connection.getTransactions(),
     // connection.getPurchaseRequestsSummary(),
     // connection.getEmployeeSummary(),
@@ -1155,6 +1155,29 @@ app.use(async (req, res, next) => {
         return {
           currentStep,
           group: groupName || 'proposal'
+        };
+      },
+      isbacktoPreviousStep(transaction, current_step_id, set_previous_step_id) {
+        const workflow = this.getApprovalSteps(transaction);
+        const currentStepId = Number(current_step_id);
+        const previousStepId = Number(set_previous_step_id);
+
+        if (!Number.isInteger(currentStepId) || !Number.isInteger(previousStepId)) {
+          return null;
+        }
+
+        const currentIndex = workflow.findIndex(step => Number(step.id) === currentStepId);
+        const previousIndex = workflow.findIndex(step => Number(step.id) === previousStepId);
+
+        if (currentIndex <= 0 || previousIndex < 0 || previousIndex >= currentIndex) {
+          return null;
+        }
+
+        return {
+          current_step: workflow[currentIndex],
+          previous_step: workflow[previousIndex],
+          previous_step_id: previousStepId,
+          resume_step_id: currentStepId,
         };
       },
       isComplete(transaction, currentId) {
@@ -3806,6 +3829,96 @@ app.get('/calendar', restrict, async function (req, res) {
 })
 
 
+app.post("/return-to-step", async (req, res) => {
+  const { STEPS } = res.locals;
+  const {
+    product_id,
+    current_step_id,
+    previous_step_id,
+    updated_by,
+    remarks = '',
+  } = req.body;
+
+  try {
+    const transactions = await connection.getTransactionById(product_id);
+    const transaction = transactions?.[0];
+    if (!transaction) {
+      return res.status(404).json({ success: false, message: "Transaction not found." });
+    }
+
+    const returnPlan = STEPS.isbacktoPreviousStep(
+      transaction,
+      current_step_id,
+      previous_step_id
+    );
+    if (!returnPlan) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a valid earlier approval step.",
+      });
+    }
+
+    const activities = await connection.getTransactionActivityId(
+      JSON.stringify({ product_id })
+    );
+    const pendingActivities = (Array.isArray(activities) ? activities : [])
+      .filter(activity => activity.status === 'pending')
+      .sort((a, b) => Number(a.id) - Number(b.id));
+    const currentActivity = pendingActivities[pendingActivities.length - 1];
+
+    if (
+      !currentActivity ||
+      Number(currentActivity.steps_number) !== returnPlan.resume_step_id
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "The transaction is no longer waiting at the specified current step.",
+      });
+    }
+
+    const now = moment().format('YYYY-MM-DD HH:mm:ss');
+    const reason = typeof remarks === 'string' && remarks.trim()
+      ? ` Remarks: ${remarks.trim()}`
+      : '';
+    const returnMessage =
+      `Returned to Step ${returnPlan.previous_step_id} (${returnPlan.previous_step.steps_title}). ` +
+      `After approval, workflow resumes at Step ${returnPlan.resume_step_id} ` +
+      `(${returnPlan.current_step.steps_title}).${reason}`;
+
+    await connection.updateTransactionActivity(JSON.stringify({
+      set: {
+        status: 'returned',
+        updated_by,
+        updated_at: now,
+        remarks: returnMessage,
+      },
+      where: { id: currentActivity.id },
+    }));
+
+    await connection.postTransactionActivity(JSON.stringify({
+      status: 'pending',
+      product_id,
+      steps_number: returnPlan.previous_step_id,
+      created_at: now,
+      updated_by,
+      remarks: `Returned from Step ${returnPlan.resume_step_id}; complete this step to resume the original workflow.`,
+    }));
+
+    return res.json({
+      success: true,
+      message: `Transaction returned to ${returnPlan.previous_step.steps_title}.`,
+      previous_step_id: returnPlan.previous_step_id,
+      resume_step_id: returnPlan.resume_step_id,
+    });
+  } catch (error) {
+    console.error("Failed to return transaction to an earlier step:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to return transaction to the selected step.",
+    });
+  }
+});
+
 // Express route to approve a step
 app.post("/approve", async (req, res) => {
   // const { trans_id: prId, steps_number:stepNumber, updated_by:approverName } = req.body;
@@ -3813,6 +3926,51 @@ app.post("/approve", async (req, res) => {
   const { product_id, steps_number, updated_by, remarks } = req.body;
   const { username } = res.locals.SESSION_USER
   try {
+    const currentStepNumber = Number(steps_number);
+    if (!Number.isInteger(currentStepNumber)) {
+      return res.status(400).json({ success: false, message: "Invalid approval step." });
+    }
+
+    const activities = await connection.getTransactionActivityId(
+      JSON.stringify({ product_id })
+    );
+    const orderedActivities = (Array.isArray(activities) ? activities : [])
+      .sort((a, b) => Number(a.id) - Number(b.id));
+    const currentActivity = orderedActivities
+      .filter(activity => activity.status === 'pending')
+      .pop();
+
+    if (!currentActivity || Number(currentActivity.steps_number) !== currentStepNumber) {
+      return res.status(409).json({
+        success: false,
+        message: "The transaction is not waiting at this approval step.",
+      });
+    }
+
+    const returnActivity = orderedActivities
+      .slice(0, orderedActivities.indexOf(currentActivity))
+      .reverse()
+      .find(activity =>
+        activity.status === 'returned' &&
+        Number(activity.steps_number) > currentStepNumber
+      );
+
+    const transactionRows = await connection.getTransactionById(product_id);
+    const transaction = transactionRows?.[0];
+    const workflow = transaction ? STEPS.getApprovalSteps(transaction) : [];
+    const resumeStepId = returnActivity
+      ? Number(returnActivity.steps_number)
+      : currentStepNumber + 1;
+    if (
+      returnActivity &&
+      !workflow.some(step => Number(step.id) === resumeStepId)
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "The next approval step is not available in this transaction's workflow.",
+      });
+    }
+
     // console.log([trans_id, steps_number, updated_by]) 
     const data = {
       set: {
@@ -3822,12 +3980,10 @@ app.post("/approve", async (req, res) => {
         remarks
       },
       where: {
-        product_id,
-        steps_number,
+        id: currentActivity.id,
       }
     }
 
-    const currentStepNumber = parseInt(steps_number, 10)
     const currentStepTitle = await STEPS?.__details(product_id, currentStepNumber)
 
     await connection.updateTransactionActivity(JSON.stringify(data))
@@ -3837,9 +3993,19 @@ app.post("/approve", async (req, res) => {
       status: 'pending',
       product_id,
       created_at: moment(new Date()).add(1, 'minute').format('YYYY-MM-DD HH:mm:ss'),
-      steps_number: parseInt(steps_number, 10) + 1,
+      steps_number: resumeStepId,
       updated_by,
     }))
+
+    if (returnActivity) {
+      await connection.updateTransactionActivity(JSON.stringify({
+        set: {
+          status: 'returned_completed',
+          updated_at: moment().format('YYYY-MM-DD HH:mm:ss'),
+        },
+        where: { id: returnActivity.id },
+      }));
+    }
 
     console.log({ currentStepTitle })
 
@@ -3850,7 +4016,13 @@ app.post("/approve", async (req, res) => {
       meta: JSON.stringify(currentStepTitle),
     }))
 
-    res.json({ success: true, message: "Approval step advanced." });
+    res.json({
+      success: true,
+      message: returnActivity
+        ? "Approval completed; workflow resumed at its original step."
+        : "Approval step advanced.",
+      next_step_id: resumeStepId,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: "Failed to advance approval." });

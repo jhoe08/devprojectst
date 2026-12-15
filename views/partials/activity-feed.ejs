@@ -2,6 +2,33 @@
   const format2 = 'MMM DD YYYY hh:mm:ss';
   const format = 'MMMM Do YYYY, h:mm:ss a';
 
+  function getUpdatedByDetails(value) {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return value;
+    }
+
+    if (typeof value !== 'string' || !value.trim()) {
+      return {};
+    }
+
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (error) {
+      const legacyValue = value.match(/^\{\s*employeeid\s*:\s*(\d+)\s*,\s*name\s*:\s*(.*?)\s*,\s*position\s*:\s*(.*?)\s*\}$/);
+      if (legacyValue) {
+        return {
+          employeeid: Number(legacyValue[1]),
+          name: legacyValue[2].trim(),
+          position: legacyValue[3].trim()
+        };
+      }
+
+      console.error('Invalid updated_by value in activity feed:', error);
+      return {};
+    }
+  }
+
   // Combine remarks and reversedSteps into a single array for unified sorting
   let feedItems = [];
 
@@ -138,6 +165,10 @@
       const hours = Math.floor((totalSeconds % (3600 * 24)) / 3600);
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
+
+      const updatedBy = getUpdatedByDetails(item.stepsDetails?.updated_by);
+      const { employeeid, name, position } = updatedBy;
+      // console.log({ employeeid, name, position });
   %>
     <li data-step="<%= JSON.stringify(item.stepsDetails) %>" class="feed-item feed-item-black d-flex justify-content-between <%= item.isHidden %>" data-id="" data-bs-toggle="tooltip" data-bs-placement="left" data-bs-title="<%= item.title %>">
       <div class="d-flex">
@@ -148,7 +179,7 @@
           </time>
           <span class="text">
             <!--span class="badge badge-<%= item.status %> mr-3"><%= (item.step.id == item.stepsDetails?.steps_number) ? item.stepsDetails?.status : '' %></span-->
-            <%= item.step.steps_title %> 
+            <%= item.step.steps_title %> <%= item.stepsDetails?.status !== 'pending' ? `• ${name}` : '' %>
           </span>
         </div>
         <span class="hidden"><%= `${STEPS.isResponsibleForCurrentStage('RED/RTD', item.step.stage)} ${item.step.stage}` %></span>

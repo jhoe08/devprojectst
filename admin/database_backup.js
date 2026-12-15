@@ -1153,7 +1153,7 @@ const databaseUtils = {
   //////////////////////////////////////////////////////
   // GUEST TOKENS
 
-  async storeGuestToken(tokenData) {
+  async __storeGuestToken(tokenData) {
     // tokenData: { token, created_at, expires_at, ip, device, used }
     // status: 'active' by default
     const {
@@ -1175,6 +1175,52 @@ const databaseUtils = {
         if (error) reject(error);
         else resolve(results);
       });
+    });
+  },
+
+  async storeGuestToken(tokenData) {
+    const {
+      token,
+      created_at,
+      expires_at,
+      meta,
+    } = tokenData;
+
+    const status = 'active';
+    const metadata = JSON.stringify(meta);
+
+    return new Promise((resolve, reject) => {
+      const query = `
+        INSERT INTO ${prefix}.guest_accounts
+          (guest_token, created_at, expires_at, status, metadata)
+        VALUES (?, ?, ?, ?, ?)
+      `;
+
+      connection.query(
+        query,
+        [token, created_at, expires_at, status, metadata],
+        (error, results) => {
+
+          // ✅ Trap duplicate key
+          if (error) {
+            if (error.code === 'ER_DUP_ENTRY') {
+              return resolve({
+                success: false,
+                duplicate: true,
+                message: 'Guest token already exists.'
+              });
+            }
+
+            return reject(error);
+          }
+
+          resolve({
+            success: true,
+            duplicate: false,
+            insertId: results.insertId
+          });
+        }
+      );
     });
   },
 
