@@ -1,3 +1,8 @@
+v2.11.3
+- added* getUpdatedByDetails function
+- updated* storeGuestToken function
+- updated* advisory notice
+
 v2.10.6
 - updated* Cloudflared updated to latest
 - removed* readonly attribute from preparedby and reviewedby fields
