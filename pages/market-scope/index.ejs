@@ -10,7 +10,7 @@
     <%- include('../../components/datatables/tables', { 
           tableId: "marketScope", 
           thead: Object.keys(datatables[0] || {}), 
-          tbody: datatables, 
+          tbody: datatables.filter(row => Number(row.archive) !== 1), 
           hideColumns: [] 
         }) %>
   </div>

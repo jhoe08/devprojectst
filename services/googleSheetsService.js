@@ -1,5 +1,7 @@
 require('dotenv').config();
-const connection = require("../admin/database_backup");
+const DatabaseConnection = require('../admin/database/connection');
+const Settings = require('../admin/database/Settings');
+const settings = new Settings(DatabaseConnection);
 
 const { google } = require('googleapis');
 const https = require('https');
@@ -56,9 +58,9 @@ async function syncFunds(sheetId, range, apiKey) {
                     const values = JSON.stringify({ lastUpdated: new Date().toISOString(), data: parsed });
 
                     if (range.includes('CURRENT')) {
-                        await connection.postSettingsByKey('fund_source_current', data = values, 'json', '', 1);
+                        await settings.postSettingsByKey('fund_source_current', values, 'json', '', 1);
                     } else if (range.includes('CONTINUING')) {
-                        await connection.postSettingsByKey('fund_source_continuing', data = values, 'json', '', 1);
+                        await settings.postSettingsByKey('fund_source_continuing', values, 'json', '', 1);
                     }
                     resolve({ lastUpdated: new Date().toISOString(), data: parsed });
                 } catch (err) {

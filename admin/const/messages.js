@@ -409,7 +409,7 @@ const stagesMessages = {
             text: "Click 'Confirm' to confirm NOA and prepare PO/JOC."
         },
         confirmed: {
-            title: "Confirmed and Prepared",
+            title: "Confirmed NOA and Prepared PO/JOC",
             text: "NOA confirmed and PO/JOC prepared."
         },
         denied: {

@@ -56,10 +56,10 @@
     preparedbyname = preparedby?.name || ''
     preparedbyid = preparedby?.employeeid || ''
 
-    const { quoted_price:awardedQuotedPrice, supplier_id:awardedSupplierID } = JSON.parse(_awardedSupplier || '{}') || {}
-    const { id:scopeId } = JSON.parse(_marketScopeId || '{}')
-
     console.log({ _marketScopeId })
+    
+    const { quoted_price:awardedQuotedPrice, supplier_id:awardedSupplierID } = JSON.parse(_awardedSupplier || '{}') || {}
+    const { id: scopeId } = JSON.parse(_marketScopeId || '{}')
 
     const marketScopeLink = `/market-scope/${scopeId}/view`
 
@@ -241,11 +241,17 @@
                                   
                                   if (Array.isArray(fund_source)) {
                                     fund_source.forEach(item => {
-                                      const [fund, meta] = item.source.split('::')
-                                      const [paps, cls, obj, desc, source] = meta.split(' | ').filter(Boolean);
-                                      badgeClass = source === undefined ? 'info' : 'warning';
-                                      fund_source = `${paps} | ${cls} | ${obj} | ${desc}`
-                                      textFundSource = `${cls} | ${obj} | ${desc}`;
+
+                                      fund_source = textFundSource = `${item.source}`;
+
+                                      if(item.source.includes('::')) {
+                                        const [fund, meta] = item.source.split('::')
+                                        const [paps, cls, obj, desc, source] = meta.split(' | ').filter(Boolean);
+                                        badgeClass = source === undefined ? 'info' : 'warning';
+                                        fund_source = `${paps} | ${cls} | ${obj} | ${desc}`
+                                        textFundSource = `${cls} | ${obj} | ${desc}`;
+                                      } 
+                                     
                                     });
                                   }
                                 %>

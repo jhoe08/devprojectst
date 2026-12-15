@@ -1,5 +1,4 @@
 // Workflow/approval helpers for transactions
-const connection = require('./database');
 const { getEmployeeById } = require('./utils');
 
 /**

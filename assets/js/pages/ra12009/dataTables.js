@@ -193,6 +193,7 @@ $('.transactionsTables')?.DataTable({
                 `;
 
                 return `
+                    <span></span>
                     <div class="d-flex justify-content-between">
                         <div>
                         <span class="badge badge-info mr-2">${row[1]}</span>

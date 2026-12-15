@@ -1,14 +1,15 @@
 const express = require('express');
-const https = require('https');
-
-const connection = require('../admin/database_backup');
-const { route } = require('./root');
+const DatabaseConnection = require('../admin/database/connection');
+const PurchaseOrders = require('../admin/database/PurchaseOrders');
+const PurchaseOrderProducts = require('../admin/database/PurchaseOrderProducts');
+const purchaseOrders = new PurchaseOrders(DatabaseConnection);
+const purchaseOrderProductsService = new PurchaseOrderProducts(DatabaseConnection);
 
 const router = express.Router();
 
 router.get('/purchaseOrders/:id', async (req, res) => {
     try {
-       const purchaseOrder = await connection.getPurchaseOrders({ pr_id: req.params.id })
+       const purchaseOrder = await purchaseOrders.getPurchaseOrders({ pr_id: req.params.id })
         console.log({purchaseOrder})
 
        return res.json(purchaseOrder);
@@ -20,7 +21,7 @@ router.get('/purchaseOrders/:id', async (req, res) => {
 
 router.get('/purchaseOrders/:code/products', async (req, res) => {
     try {
-         const purchaseOrderProducts = await connection.getPurchaseOrderProducts({ po_number: req.params.code })
+         const purchaseOrderProducts = await purchaseOrderProductsService.getPurchaseOrderProducts({ po_number: req.params.code })
          return res.json(purchaseOrderProducts);
     } catch (error) {
         console.error('Error fetching purchase order products:', error);

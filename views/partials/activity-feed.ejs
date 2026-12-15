@@ -2,6 +2,33 @@
   const format2 = 'MMM DD YYYY hh:mm:ss';
   const format = 'MMMM Do YYYY, h:mm:ss a';
 
+  function getUpdatedByDetails(value) {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        return value;
+      }
+
+      if (typeof value !== 'string' || !value.trim()) {
+        return {};
+      }
+
+      try {
+        const parsed = JSON.parse(value);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (error) {
+        const legacyValue = value.match(/^\{\s*employeeid\s*:\s*(\d+)\s*,\s*name\s*:\s*(.*?)\s*,\s*position\s*:\s*(.*?)\s*\}$/);
+        if (legacyValue) {
+          return {
+            employeeid: Number(legacyValue[1]),
+            name: legacyValue[2].trim(),
+            position: legacyValue[3].trim()
+          };
+        }
+
+        console.error('Invalid updated_by value in activity feed:', error);
+        return {};
+      }
+    }
+
   // Combine remarks and reversedSteps into a single array for unified sorting
   let feedItems = [];
 
@@ -77,11 +104,21 @@
 
 <% feedItems.forEach(function(item, i) { %>
   <% if (item.type === 'remark') { 
-    let section = '', division = '';
+    let section = '';
+    let division = '';
+
     if (item.experience) {
       try {
-        const { lists } = JSON.parse(item.experience);
-        if (Array.isArray(lists) && lists?.length > 0) {
+        let exp = parseExperience(item.experience);
+
+        if (typeof exp === 'string') {
+          exp = exp.trim().replace(/^'+|'+$/g, '');  // strip stray wrapping quotes
+          exp = JSON.parse(exp);
+          if (typeof exp === 'string') exp = JSON.parse(exp); // double-encoded case
+        }
+
+        const lists = exp?.lists;
+        if (Array.isArray(lists) && lists.length > 0) {
           const {
             office = '',
             division: div = '',
@@ -90,18 +127,19 @@
             startdate,
             enddate,
             position,
-            employment
+            employment,
           } = lists[0];
+
           section = sec;
           division = div;
         }
       } catch (err) {
-        console.error('Invalid experience JSON:', err);
+        console.error('Invalid experience JSON:', err.message, '| raw:', item.experience);
       }
     }
 
     %>
-    <li data-item="<%= item.experience %>" id="remark-<%=item.id%>" class="feed-item <%- item.statusClass %> d-flex justify-content-between" data-index="<%- i %>" data-startdate="<%- moment(item.date).format(format) %>" data-duedate="<%- moment(item.dueDate).format(format) %>" data-division="<%- item.experience?.division %>">
+    <li data-item="<%= parseExperience(item.experience?.lists) %>" id="remark-<%=item.id%>" class="feed-item <%- item.statusClass %> d-flex justify-content-between" data-index="<%- i %>" data-startdate="<%- moment(item.date).format(format) %>" data-duedate="<%- moment(item.dueDate).format(format) %>" data-division="<%- item.experience?.division %>">
       <div class="d-flex">
         <div class="avatar avatar-xs">
           <span class="avatar-title rounded-circle border border-white bg-info"><%- item.firstLetter %></span>
@@ -138,17 +176,40 @@
       const hours = Math.floor((totalSeconds % (3600 * 24)) / 3600);
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
+
+      const updatedBy = getUpdatedByDetails(item.stepsDetails?.updated_by);
+      const { employeeid, name, position } = updatedBy;
   %>
     <li data-step="<%= JSON.stringify(item.stepsDetails) %>" class="feed-item feed-item-black d-flex justify-content-between <%= item.isHidden %>" data-id="" data-bs-toggle="tooltip" data-bs-placement="left" data-bs-title="<%= item.title %>">
       <div class="d-flex">
         <span class="user fs-3 mr-3"><i class="icon <%= item.stepsDetails?.status === 'disapproved' ? 'icon-close text-danger' : item.stepsDetails?.status === 'approved' ? 'icon-check text-success' : 'icon-question text-warning' %> "></i></span>
         <div class="details ms-3">
+
+        <%
+            const isPending = item.stepsDetails?.status === 'pending';
+            const period    = Number(item.step?.period) || 0;
+            // Compare calendar days, not 24-hour blocks, so the result doesn't depend on the time of day
+            const elapsed   = moment().startOf('day').diff(moment(created_at).startOf('day'), 'days');
+
+            let badge = null;
+            if (isPending && period > 0) {
+              if (elapsed > period)        badge = { cls: 'badge-danger',  text: 'Overdue',   blink: true };
+              else if (elapsed === period) badge = { cls: 'badge-warning', text: 'Due Today', blink: false };
+            }
+          %>
           <time class="date" datetime="<%- moment(created_at).format(format) %>" dataupdated="<%- moment(updated_at).format(format) %>">
+            <span class="text" data-elapsed="<%= elapsed %>" data-period="<%= period %>">
+              <% if (badge) { %>
+                <div class="badge <%= badge.cls %> text-white <%= badge.blink ? 'blink' : '' %>">
+                  <%= badge.text %>
+                </div>
+              <% } %>
+            </span>
             <%- moment(created_at).format(format) %>
           </time>
-          <span class="text">
-            <!--span class="badge badge-<%= item.status %> mr-3"><%= (item.step.id == item.stepsDetails?.steps_number) ? item.stepsDetails?.status : '' %></span-->
-            <%= item.step.steps_title %> 
+            
+            <em><%= isPending ? STEPS.messages[item.step.stage]?.initial.title : STEPS.messages[item.step.stage]?.confirmed.title %> • </em>
+            <%= item.step.steps_title %> <%= !isPending ? `• ${name}` : '' %>
           </span>
         </div>
         <span class="hidden"><%= `${STEPS.isResponsibleForCurrentStage('RED/RTD', item.step.stage)} ${item.step.stage}` %></span>

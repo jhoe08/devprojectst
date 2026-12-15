@@ -60,7 +60,7 @@ const marketScope = {
       if (input.type === 'checkbox') {
         if (!input.checked) return;
         value = input.value; // true/false
-      } 
+      }
 
       // If the name already exists, convert to array and push
       if (payload[input.name]) {
@@ -164,6 +164,10 @@ const marketScope = {
     const preparedBy = document.getElementById('preparedBy')
     const reviewedBy = document.getElementById('reviewedBy')
 
+    const isUpdating = window.location.href.includes('/update')
+
+    if (isUpdating) { return; } // Skip auto-fill if updating
+
     if (preparedBy && reviewedBy) {
       const localUser = document.getElementById('created_by')
 
@@ -244,11 +248,12 @@ export function configMarketScopes() {
                 <i class="fa fa-edit"></i>
               </a>
             </span>
-            <span data-bs-toggle="tooltip" aria-label="Delete Market Scope" data-bs-original-title="Delete Market Scope">
-              <a href="${actions.delete}" data-id="${row.id}" class="btn btn-link btn-danger">
+            <form action="${actions.delete}" method="POST" style="display:inline"
+                  onsubmit="return confirm('Are you sure you want to delete this market scope?');">
+              <button type="submit" class="btn btn-link btn-danger" data-id="${row.id}">
                 <i class="fa fa-trash"></i>
-              </a>
-            </span>
+              </button>
+            </form>
           </div>
         `;
         }, targets: 26

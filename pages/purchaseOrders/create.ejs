@@ -8,8 +8,11 @@
     const { supplier_code, supplier_name, contact_person, address }=supplierDetails[0];
 
     if (purchaseOrder.length > 0) {
-       status=purchaseOrder[0].status;
+       status=purchaseOrder.status;
     }
+
+    console.log({ purchaseRequest, purchaseOrder, isWinner, supplierDetails })
+
     %>
     <div class="row">
         <div class="col-md-4">
@@ -31,7 +34,7 @@
                     <div class="separator-solid mt-0"></div>
                     <div class="d-flex justify-content-between mt-2">
                         <p class="text-muted mb-0">Status</p>
-                        <p class="text-muted mb-0 text-warning text-capitalize"><%= status ?? 'Unknown' %></p>
+                        <p class="text-muted mb-0 text-warning text-capitalize"><%= status ?? 'Creating PO' %></p>
                     </div>
                 </div>
             </div>

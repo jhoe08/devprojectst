@@ -5,8 +5,35 @@ const { createServer } = require("node:http")
 const { Server } = require('socket.io');
 const path = require("path");
 const { pathToFileURL } = require('url');
-const connection = require("./admin/database_backup");
-// const DatabaseConnection = require("./admin/database/DatabaseConnection");
+const connection = require("./admin/database/index");
+
+const Employees = require("./admin/database/Employees");
+const Transactions = require("./admin/database/Transactions");
+const Activities = require("./admin/database/Activities");
+const MarketScoping = require("./admin/database/MarketScoping");
+const MarketScopingResults = require("./admin/database/MarketScopingResults");
+const Notifications = require("./admin/database/Notifications");
+const Suppliers = require("./admin/database/Suppliers");
+const SupplierActivities = require("./admin/database/SupplierActivities");
+const Remarks = require("./admin/database/Remarks");
+const GuestTokens = require("./admin/database/GuestTokens");
+const PurchaseOrders = require("./admin/database/PurchaseOrders");
+const PurchaseOrderProducts = require("./admin/database/PurchaseOrderProducts");
+
+const employeesService = new Employees(connection);
+const transactionsService = new Transactions(connection);
+const activitiesService = new Activities(connection);
+const marketScopingService = new MarketScoping(connection);
+const marketScopingResultsService = new MarketScopingResults(connection);
+const notificationsService = new Notifications(connection);
+const suppliersService = new Suppliers(connection);
+const supplierActivitiesService = new SupplierActivities(connection);
+const remarksService = new Remarks(connection);
+const guestTokensService = new GuestTokens(connection);
+const purchaseOrdersService = new PurchaseOrders(connection);
+const purchaseOrderProductsService = new PurchaseOrderProducts(connection);
+
+
 const misc = require("./admin/misc")
 const utils = require("./admin/utils");
 const { approveTransaction } = require('./services/approvalService');
@@ -47,7 +74,7 @@ const sessionStore = new MySQLStore({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_DATABASE
-});
+}); // asdasd
 
 
 const bcrypt = require('bcrypt')
@@ -513,7 +540,7 @@ const department = {
         RICE: {
           stands: "Rice Program",
           email: "",
-          responsible: { employeeid: 74006, name: "Epifanio P. Qaudicos" },
+          responsible: { employeeid: 74006, name: "Epifanio P. Qaudicos", position: "Regional Rice Program, Focal Person" },
           admin: "",
         },
         LIVESTOCK: {
@@ -739,7 +766,7 @@ const viewsAssets = `${__dirname}/assets/`;
 
 // const transPath = `${__dirname}/transactions.ejs`;
 
-const SERVER_PORT = 4000;
+const SERVER_PORT = 3000;
 
 // router.get('/', function(req, res, next) {
 //   res.end()
@@ -762,14 +789,20 @@ const employeeRouter = require('./routes/employees');
 const trasactionRouter = require('./routes/transactions');
 const purchaseOrderRouter = require('./routes/purchaseOrders');
 const disbursementVoucherRouter = require('./routes/disbursementVouchers');
+const notifications = require('./routes/notifications');
 
 const { styleText } = require('node:util');
 const steps = require('./admin/const/steps');
+const stagesMessages = require('./admin/const/messages');
+
+console.log({ messages: stagesMessages['pr_numbering'].initial.title })
+
 app.use('/api', sheetsRouter);
 app.use('/api', employeeRouter);
 app.use('/api', trasactionRouter);
 app.use('/api', purchaseOrderRouter);
 app.use('/api', disbursementVoucherRouter);
+app.use('/api', notifications);
 
 app.use(express.json());
 
@@ -839,6 +872,7 @@ let transporter = nodemailer.createTransport({
 app.use(async (req, res, next) => {
 
   // console.log('====================', connection);
+  const notificationsService = new Notifications(connection);
 
   var components = ['Transactions', 'Employees', 'Documents']
   // console.log({ huh: res.locals.SESSION_USER })
@@ -854,7 +888,7 @@ app.use(async (req, res, next) => {
   const sessionUser = req.session?.user;
 
   const [notifications, transactions, summaryTransaction, summaryEmployee, activities, summaryMarketScopes, filteredTransactions] = await Promise.all([
-    connection.retrieveNotifications(null, res.locals, sessionUser),
+    notificationsService.getAll(sessionUser?.employeeid),
     // connection.getTransactions(),
     // connection.getPurchaseRequestsSummary(),
     // connection.getEmployeeSummary(),
@@ -891,7 +925,7 @@ app.use(async (req, res, next) => {
 
     const productIds = filteredActivity?.map(activity => activity.product_id);
     const numericUserId = parseInt(employeeid, 10);
-    // Filter transactions: created by or assigned to current user
+    // Filter notifications: created by or assigned to current user
     const safeParsePreparedBy = (value) => {
       if (value == null) return null;
       if (typeof value !== 'string') return value;
@@ -924,24 +958,43 @@ app.use(async (req, res, next) => {
 
     totalTransactions = filteredTransactions?.length;
 
-    try {
-      const { lists: userSession } = JSON.parse(userExperience || '{"lists": [{"office": "Pending", "salary": "", "status": true, "enddate": "present", "section": "Pending", "division": "Pending", "position": "Pending", "startdate": "2025-10-28", "employment": "Contract of Service (COS)", "arrangements": "On-site"}]}');
-      if (userSession?.length) {
-        const { division, section, position } = userSession?.[0] || {};
-
-        userDivision = division?.toUpperCase() || '';
-        userSection = section?.toUpperCase() || '';
-        userPosition = position?.toUpperCase() || '';
+    // Always get a safe parsed object
+    const parsedExperience = (() => {
+      try {
+        return JSON.parse(userExperience);
+      } catch {
+        return {
+          lists: [{
+            office: "Pending",
+            section: "Pending",
+            division: "Pending",
+            position: "Pending",
+            startdate: "2025-10-28",
+            employment: "Contract of Service (COS)",
+            arrangements: "On-site",
+            status: true,
+            enddate: "present",
+            salary: ""
+          }]
+        };
       }
+    })();
 
+    // Now safely destructure
+    const { lists: userSession } = parsedExperience;
 
-      // Optional: Restore role from DB if needed
-      // const roleData = await connection.getCurrentUserRole(employeeid);
-      // role = roleData?.[0]?.role_name || 'user';
+    if (userSession?.length) {
+      const { division, section, position } = userSession[0] || {};
 
-    } catch (error) {
-      console.error('Invalid userExperience format:', error);
+      userDivision = division?.toUpperCase() || '';
+      userSection = section?.toUpperCase() || '';
+      userPosition = position?.toUpperCase() || '';
     }
+
+    // Optional: Restore role from DB if needed
+    // const roleData = await connection.getCurrentUserRole(employeeid);
+    // role = roleData?.[0]?.role_name || 'user';asd
+
   }
 
 
@@ -989,6 +1042,22 @@ app.use(async (req, res, next) => {
     PROCUREMENT: {
       currentLaw: 'RA120092025',
       previousLaw: 'RA91842002',
+    },
+    parseExperience(raw) {
+      const empty = { lists: [] };
+      if (!raw) return empty;
+      try {
+        let exp = raw;
+        if (typeof exp === 'string') {
+          exp = exp.trim().replace(/^'+|'+$/g, '');
+          exp = JSON.parse(exp);
+          if (typeof exp === 'string') exp = JSON.parse(exp);
+        }
+        return exp && Array.isArray(exp.lists) ? exp : empty;
+      } catch (err) {
+        console.error('Bad experience JSON:', err.message);
+        return empty;
+      }
     },
     getUserDivisionResponsible: (division) => {
       const divisionData = department.divisions[division];
@@ -1048,6 +1117,7 @@ app.use(async (req, res, next) => {
     },
     STEPS: {
       //lists: approvalStepsSVP,
+      messages: stagesMessages,
       isResponsibleForCurrentStage: (responsiblePerson, currentStage) => {
         const stages = CONST_STAGES[responsiblePerson]
 
@@ -1100,8 +1170,15 @@ app.use(async (req, res, next) => {
       },
       getTitleByTransaction: (transaction, step_id) => {
         const { STEPS } = res.locals
-        const step = STEPS?.getApprovalSteps(transaction).find(step => step.id === step_id);
-        return step ? step.steps_title : `(+) Unknown Step (step_id: ${step_id})`;
+        const step = STEPS?.getApprovalSteps(transaction)
+        const findStep = step.find(step => step.id === step_id);
+        return findStep ? findStep.steps_title : `(+) Unknown Step (step_id: ${step_id})`;
+      },
+      getPeriodByTransaction: (transaction, step_id) => {
+        const { STEPS } = res.locals
+        const step = STEPS?.getApprovalSteps(transaction)
+        const findStep = step.find(step => step.id === step_id)
+        return findStep ? findStep.period : `(+) Unknown Period (step_id: ${step_id})`
       },
       getStageByTransaction: (transaction, step_id) => {
         const stepNumber = Number(step_id);
@@ -1483,10 +1560,26 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// app.use(async (req, res, next) => {
+//   const employeesService = new Employees(connection);
+//   try {
+//     const employees = await employeesService.getAll();
+//     // res.json(employees);
+
+//     // console.log({ employees });
+
+//     next();
+//   } catch (error) {
+//     console.error("Error loading employees:", error);
+//     res.status(500).send("Internal Server Error: Middleware Load Employees assss");
+//   }
+// });
+
 const loadAllTransactions = async (req, res, next) => {
+  const transactionsService = new Transactions(connection);
   try {
     // const transactions = await connection.getTransactions();
-    const transactions = await connection.retrieveTransactions();
+    const transactions = await transactionsService.getAll();
     // Sanitize prepared_by field - convert literal "undefined" strings to null
     res.locals.transactions = transactions?.map(tx => ({
       ...tx,
@@ -1502,8 +1595,9 @@ const loadAllTransactions = async (req, res, next) => {
   }
 }
 const loadAllEmployees = async (req, res, next) => {
+  const employeesService = new Employees(connection);
   try {
-    const employees = await connection.getEmployees();
+    const employees = await employeesService.getAll();
     req.employees = employees;
     res.locals.employees = employees;
     next();
@@ -1514,7 +1608,7 @@ const loadAllEmployees = async (req, res, next) => {
 }
 const loadAllActivities = async (req, res, next) => {
   try {
-    res.locals.activities = await connection.getActivities();
+    res.locals.activities = await activitiesService.getTransactionActivity();
     next();
   } catch (error) {
     console.error("Error loading activities:", error);
@@ -1522,8 +1616,9 @@ const loadAllActivities = async (req, res, next) => {
   }
 }
 const loadAllSuppliers = async (req, res, next) => {
+  const suppliersService = new Suppliers(connection);
   try {
-    res.locals.SUPPLIERS = await connection.getSuppliers();
+    res.locals.SUPPLIERS = await suppliersService.getAll();
     next();
   } catch (error) {
     console.error("Error loading suppliers:", error);
@@ -1531,8 +1626,9 @@ const loadAllSuppliers = async (req, res, next) => {
   }
 }
 const loadAllMarketScopes = async (req, res, next) => {
+  const marketScopesService = new MarketScoping(connection);
   try {
-    const marketScopes = await connection.getMarketScopes();
+    const marketScopes = await marketScopesService.getAll();
     res.MARKET_SCOPES = marketScopes;
     res.locals.MARKET_SCOPES = marketScopes;
     next();
@@ -1558,7 +1654,7 @@ const loadAllFunds = async (req, res, next) => {
 
 const loadAllPurchaseOrders = async (req, res, next) => {
   try {
-    res.locals.PURCHASE_ORDERS = await connection.getPurchaseOrders();
+    res.locals.PURCHASE_ORDERS = await purchaseOrdersService.getPurchaseOrders();
     next();
   } catch (error) {
     console.error("Error loading purchase orders:", error);
@@ -1573,6 +1669,18 @@ function restrict(req, res, next) {
   }
   // If not authenticated, redirect to login (always redirect, regardless of environment)
   return res.redirect('/login');
+}
+
+function isArchived(req, res, next) {
+  const { archive } = res.locals.data || {};
+
+  console.log({ pageData: res.locals.data })
+
+  if (archive === true || archive === 1 || archive === '1') {
+    return res.status(404).render('404');
+  }
+
+  next();
 }
 
 function getDivisionAndPosition(experienceJson) {
@@ -1662,6 +1770,7 @@ app.post('/upload', upload.array('fileToUpload[]'), async (req, res) => {
 });
 
 app.get('/', restrict, loadAllTransactions, loadAllActivities, loadAllMarketScopes, async function (req, res) {
+
   const [
     totalApprovedBudget,
     countPerPRClassification,
@@ -1669,15 +1778,20 @@ app.get('/', restrict, loadAllTransactions, loadAllActivities, loadAllMarketScop
     cardsData,
     dataFromLast7Days
   ] = await Promise.all([
-    connection.getTotalApprovedBudget(),
-    connection.countPerPRClassification(),
-    connection.countPerProcurementType(),
-    connection.cardsData(),
-    connection.getDataFromLast7Days('remarks', 'date')
+    transactionsService.getTotalApprovedBudget(),
+    transactionsService.countPerPRClassification(),
+    transactionsService.countPerProcurementType(),
+    transactionsService.cardsData(),
+    remarksService.getDataFromLast7Days('date')
   ]);
 
-  var charts = cardsData.reduce((acc, { table_name, row_count, total_sum }) => {
-    acc[table_name] = { row_count, total_sum };
+  // var charts = cardsData?.reduce((acc, { table_name, row_count, total_sum }) => {
+  //   acc[table_name] = { row_count, total_sum };
+  //   return acc;
+  // }, {});
+
+  const charts = (cardsData?.prClassifications ?? []).reduce((acc, item) => {
+    acc[item.pr_classification] = item.item_count;
     return acc;
   }, {});
 
@@ -1692,7 +1806,7 @@ app.get('/', restrict, loadAllTransactions, loadAllActivities, loadAllMarketScop
     return acc;
   }, {});
 
-  console.log('perPRClassification', perPRClassification)
+  // console.log('perPRClassification', perPRClassification)
 
 
   if (res.locals.PROCUREMENT.currentLaw !== 'RA120092025') {
@@ -1706,7 +1820,7 @@ app.get('/', restrict, loadAllTransactions, loadAllActivities, loadAllMarketScop
       cardsData: safeCardsData,
     });
   } else {
-    console.log({ countPerPRClassification })
+    // console.log({ countPerPRClassification })
 
     const renderedHtml = await ejs.renderFile(path.join(__dirname, 'views', 'page.ejs'),
       {
@@ -1729,8 +1843,9 @@ app.get('/', restrict, loadAllTransactions, loadAllActivities, loadAllMarketScop
 });
 
 app.get('/market-scope', restrict, loadAllMarketScopes, async (req, res) => {
+
   try {
-    const marketScopes = await connection.getMarketScopes();
+    const marketScopes = await marketScopingService.getAll();
 
     // Map over each record and add actions
     const enrichedMarketScopes = marketScopes.map(scope => ({
@@ -1785,18 +1900,18 @@ app.get('/market-scope/:id/view', restrict, loadAllTransactions, async (req, res
   try {
     // const innerHTML = await connection.getMarketScopes({id: req.params.id})
     const [innerHTML, activities] = await Promise.all([
-      connection.getMarketScopes({ id: req.params.id }),
-      connection.getTransactionActivity()
+      marketScopingService.getById(req.params.id),
+      activitiesService.getAll()
     ]);
 
-    if (!innerHTML || innerHTML.length === 0) {
+    if (!innerHTML) {
       return res.status(404).send('Market Scope Analysis Not Found');
     }
 
-    const { project_title, reference_number } = innerHTML[0];
-    const tables = await connection.getTransactionById(reference_number)
+    const { project_title, reference_number } = innerHTML;
+    const tables = await transactionsService.getByIds(reference_number)
 
-    console.log({ tables })
+    console.log({ innerHTML, tables })
 
     // Sanitize prepared_by in fetched tables as well
     const cleanedTables = tables//?.map(tx => ({
@@ -1806,8 +1921,6 @@ app.get('/market-scope/:id/view', restrict, loadAllTransactions, async (req, res
     //     : tx.prepared_by
     // })) || [];
 
-    console.log(cleanedTables)
-
     const renderedHtml = await ejs.renderFile(path.join(__dirname, 'views', 'page.ejs'),
       {
         styles: ['/assets/css/pages/market-scope.css'],
@@ -1815,7 +1928,7 @@ app.get('/market-scope/:id/view', restrict, loadAllTransactions, async (req, res
         innerContent: '../pages/market-scope/view',
         title: project_title,
         description: "",
-        results: innerHTML[0],
+        results: innerHTML,
         _datatables: cleanedTables,
         _steps: activities.sort((a, b) => b.id - a.id),
         options: {
@@ -1835,9 +1948,9 @@ app.get('/market-scope/:id/view', restrict, loadAllTransactions, async (req, res
 app.get('/market-scope/:id/results', restrict, async (req, res) => {
   try {
     const [innerHTML, scopesResults, activities] = await Promise.all([
-      connection.getMarketScopes({ id: req.params.id }),
-      connection.getMarketScopesResults({ scoping_id: req.params.id }),
-      connection.getTransactionActivity()
+      marketScopingService.getMarketScopes({ id: req.params.id }),
+      marketScopingResultsService.getMarketScopesResults({ scoping_id: req.params.id }),
+      activitiesService.getAll()
     ]);
 
     if (!innerHTML || innerHTML.length === 0) {
@@ -1910,9 +2023,11 @@ app.get('/market-scope/:id/print', restrict, async (req, res) => {
 app.get('/market-scope/:id/update', restrict, loadAllSuppliers, async (req, res) => {
   try {
     const [innerHTML, activities] = await Promise.all([
-      connection.getMarketScopes({ id: req.params.id }),
-      connection.getTransactionActivity()
+      marketScopingService.getById(req.params.id),
+      marketScopingService.getAll()
     ]);
+
+    // console.log({ innerHTML })
 
     const renderedHtml = await ejs.renderFile(path.join(__dirname, 'views', 'page.ejs'),
       {
@@ -1920,9 +2035,13 @@ app.get('/market-scope/:id/update', restrict, loadAllSuppliers, async (req, res)
         styles: ['/assets/css/pages/market-scope.css'],
         innerContent: '../pages/market-scope/new',
         title: "Update Market Scoping",
-        results: innerHTML[0],
+        results: innerHTML,
         description: "Republic Act No. 12009 — Section 10, IRR, and Project Procurement Management Plan (Principle of Proportionality)",
         ...res.locals,
+        options: {
+          update: true,
+          uniqueId: req.params.id
+        },
       });
     // Rendered HTML
     res.status(200).send(renderedHtml)
@@ -1932,29 +2051,26 @@ app.get('/market-scope/:id/update', restrict, loadAllSuppliers, async (req, res)
   }
 })
 
-app.patch('/market-scope/:id/delete', restrict, async (req, res) => {
+app.post('/market-scope/:id/delete', restrict, async (req, res) => {
   try {
     const { id } = req.params;
+    const deleteResult = await connection.archive('market_scoping', id);
 
-    
-    // Update the archive column to true (soft delete)
-    // const [affectedRows] = await connection.query(
-    //   'UPDATE transid SET archive = ? WHERE id = ?',
-    //   [true, id] asd
-    // );
+    console.log({ deleteResult });
 
-    const [affectedRows] = await connection.archive('market-scoping', id)
+    if (deleteResult.affectedRows > 0) {
+      req.flash('success', 'Market Scope Analysis Deleted Successfully!');
 
-    console.log('sagbot', {affectedRows})
+      console.log({ flash: req.flash() });
+    } else {
+      // res.status(404).json({ status: 404, message: 'Market Scope Analysis Not Found' });
+      req.flash('error', 'Market Scope Analysis Not Found!');
+    }
 
-    if (affectedRows === 0) {
-      return res.status(404).json({ error: 'Transaction not found' });
-    } // asdasdasd
-
-    res.status(200).json({ message: `Transaction ${id} archived successfully` });
+    return res.redirect(`/market-scope`);
   } catch (error) {
-    console.error('Error archiving transaction:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    console.error('Error deleting market scope analysis:', error);
+    res.status(500).json({ status: 500, message: 'Internal Server Error', error: 'Error deleting market scope analysis' });
   }
 });
 
@@ -2021,7 +2137,8 @@ app.get('/template2', async function (req, res) {
 
 // Endpoint to get the countNotif value
 app.get('/api/notifications', async (req, res) => {
-  const notifications = await connection.retrieveNotifications(null, res.locals, res.locals.SESSION_USER)
+  const notificationsService = new Notifications(connection);
+  const notifications = await notificationsService.getAll(res.locals.SESSION_USER);
   res.json({ notifications, counts: notifications.length });
 });
 
@@ -2073,12 +2190,13 @@ app.get('/login', async (req, res) => {
 });
 
 app.post('/login', async (req, res) => {
+  const employeesService = new Employees(connection);
   try {
     const guestToken = req.query.guest_token;
 
     // 🔐 Guest Token Login
     if (guestToken) {
-      const guest = await connection.retrieveGuestByToken(guestToken);
+      const guest = await guestTokensService.findGuestToken(guestToken);
 
       if (!guest || guest.status !== 'active') {
         req.session.error = 401;
@@ -2105,13 +2223,13 @@ app.post('/login', async (req, res) => {
       req.session.isSuperAdmin = true;
     }
 
-    const userDetails = await connection.getEmployeeByUsername(username);
+    const userDetails = await employeesService.getEmployeeByUsername(username);
     if (userDetails.length === 0) {
       req.session.error = 404;
       return res.redirect('/login');
     }
 
-    const user = userDetails[0];
+    const user = userDetails
     const isPasswordValid = bcrypt.compareSync(password, user.password);
     if (!isPasswordValid) {
       req.session.error = 401;
@@ -2407,6 +2525,8 @@ app.post('/signup', async function (req, res) {
 })
 
 app.get('/transactions', restrict, loadAllEmployees, async (req, res) => {
+  const transactionsService = new Transactions(connection);
+
   try {
     const userId = req.session?.user?.employeeid;
 
@@ -2415,8 +2535,8 @@ app.get('/transactions', restrict, loadAllEmployees, async (req, res) => {
     }
 
     const [transactions, activities] = await Promise.all([
-      connection.retrieveTransactions(),
-      connection.getTransactionActivity()
+      transactionsService.getAll(),
+      activitiesService.getTransactionActivity()
     ]);
 
     const filteredActivity = activities.filter(activity =>
@@ -2710,10 +2830,9 @@ app.patch('/transactions/update', restrict, async (req, res) => {
     if (Object.keys(set).includes("amount")) {
       await connection.putRemarks(JSON.stringify({
         comment: `Add quoted amount of ${set?.amount}`,
-        refid: transid,
+        refid: where.product_id,
         status: 'selectedStatusValue',
         user: username,
-        dueDate: 'checkedCheckboxes'
       }))
     }
     res.status(200).json({ message: 'Transaction Successfully Updated!', response: transactions });
@@ -2882,17 +3001,18 @@ app.get('/transactions/:id/edit', restrict, async (req, res) => {
   }
 })
 
-app.get('/transactions/:id/view', restrict, loadAllEmployees, loadAllActivities, loadAllSuppliers, async (req, res) => {
+app.get('/transactions/:id/view', restrict, isArchived, loadAllEmployees, loadAllActivities, loadAllSuppliers, async (req, res) => {
+  const transactionsService = new Transactions(connection);
   try {
     const transid = req.params.id;
 
     const [transactions, remarks, steps, suppliers, awardedSupplier, marketScoping] = await Promise.all([
-      connection.getTransactionById(transid),
-      connection.getRemarksByRefid(transid),
-      connection.getTransactionActivityId(JSON.stringify({ product_id: transid })),
-      connection.getTransactionSuppliers({ transaction_id: transid }),
-      connection.getAwardedSupplier(transid),
-      connection.getMarketScopingByTransactionId(transid)
+      transactionsService.getTransactionById(transid),
+      remarksService.getRemarksByRefid(transid),
+      activitiesService.getTransactionActivityId({ product_id: transid }),
+      supplierActivitiesService.getTransactionSuppliers({ transaction_id: transid }),
+      supplierActivitiesService.getAwardedSupplier(transid),
+      marketScopingService.getMarketScopingByTransactionId(transid)
     ])
 
     const filteredActivities = res.locals.activities
@@ -3891,6 +4011,97 @@ app.post("/disapprove", async (req, res) => {
     res.status(500).json({ success: false, message: "Failed to disapproved the request." });
   }
 })
+
+app.post("/return-to-step", async (req, res) => {
+  const { STEPS } = res.locals;
+  const {
+    product_id,
+    current_step_id,
+    previous_step_id,
+    updated_by,
+    remarks = '',
+  } = req.body;
+
+  try {
+    const transactions = await connection.getTransactionById(product_id);
+    const transaction = transactions?.[0];
+    if (!transaction) {
+      return res.status(404).json({ success: false, message: "Transaction not found." });
+    }
+
+    const returnPlan = STEPS.isbacktoPreviousStep(
+      transaction,
+      current_step_id,
+      previous_step_id
+    );
+    if (!returnPlan) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a valid earlier approval step.",
+      });
+    }
+
+    const activities = await connection.getTransactionActivityId(
+      JSON.stringify({ product_id })
+    );
+    const pendingActivities = (Array.isArray(activities) ? activities : [])
+      .filter(activity => activity.status === 'pending')
+      .sort((a, b) => Number(a.id) - Number(b.id));
+    const currentActivity = pendingActivities[pendingActivities.length - 1];
+
+    if (
+      !currentActivity ||
+      Number(currentActivity.steps_number) !== returnPlan.resume_step_id
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "The transaction is no longer waiting at the specified current step.",
+      });
+    }
+
+    const now = moment().format('YYYY-MM-DD HH:mm:ss');
+    const reason = typeof remarks === 'string' && remarks.trim()
+      ? ` Remarks: ${remarks.trim()}`
+      : '';
+    const returnMessage =
+      `Returned to Step ${returnPlan.previous_step_id} (${returnPlan.previous_step.steps_title}). ` +
+      `After approval, workflow resumes at Step ${returnPlan.resume_step_id} ` +
+      `(${returnPlan.current_step.steps_title}).${reason}`;
+
+    await connection.updateTransactionActivity(JSON.stringify({
+      set: {
+        status: 'returned',
+        updated_by,
+        updated_at: now,
+        remarks: returnMessage,
+      },
+      where: { id: currentActivity.id },
+    }));
+
+    await connection.postTransactionActivity(JSON.stringify({
+      status: 'pending',
+      product_id,
+      steps_number: returnPlan.previous_step_id,
+      created_at: now,
+      updated_by,
+      remarks: `Returned from Step ${returnPlan.resume_step_id}; complete this step to resume the original workflow.`,
+    }));
+
+    return res.json({
+      success: true,
+      message: `Transaction returned to ${returnPlan.previous_step.steps_title}.`,
+      previous_step_id: returnPlan.previous_step_id,
+      resume_step_id: returnPlan.resume_step_id,
+    });
+  } catch (error) {
+    console.error("Failed to return transaction to an earlier step:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to return transaction to the selected step.",
+    });
+  }
+});
+
 // APIs
 app.route('/api/employees')
   .all(restrict)
@@ -4126,8 +4337,8 @@ app.get('/purchaseOrders', restrict, loadAllActivities, async (req, res) => {
   try {
 
     const [transactions, activities] = await Promise.all([
-      connection.getTransactions(),
-      connection.getActivities()
+      transactionsService.getAll(),
+      activitiesService.getAll()
     ]);
 
     // const filterActivities = activities?.filter(activity => activity.status == 'pending');
@@ -4175,7 +4386,7 @@ app.get('/purchaseOrders/:id/create', loadAllSuppliers, async (req, res) => {
 
 
     const { SUPPLIERS } = res.locals
-    const filterSupplier = SUPPLIERS.filter(txn => txn.id === getSupplierWinner[0].supplier_id)
+    const filterSupplier = SUPPLIERS.filter(txn => txn.id === getSupplierWinner[0]?.supplier_id)
 
     const purchaseRequest = await connection.getTransactionById(product_id)
 
@@ -4202,23 +4413,23 @@ app.get('/purchaseOrders/:id/view', loadAllSuppliers, async (req, res) => {
   try {
 
     const product_id = req.params.id
-    const getSupplierWinner = await connection.getTransactionSuppliers({ transaction_id: product_id, is_winner: 1 })
+    const getSupplierWinner = await supplierActivitiesService.getTransactionSuppliers({ transaction_id: product_id, is_winner: 1 })
 
     const { SUPPLIERS } = res.locals
     const filterSupplier = SUPPLIERS.filter(txn => txn.id === getSupplierWinner[0].supplier_id)
 
 
     const [purchaseRequest, purchaseOrders, purchaseRequestActivities] = await Promise.all([
-      connection.getTransactionById(product_id),
-      connection.getPurchaseOrders({ pr_id: product_id }),
-      connection.getTransactionActivityId(JSON.stringify({ product_id: product_id })),
+      transactionsService.getById(product_id),
+      purchaseOrdersService.getPurchaseOrders({ pr_id: product_id }),
+      activitiesService.getActivityById({ product_id }),
 
     ])
 
     let purchaseOrderProducts = [];
     if (purchaseOrders.length > 0) {
       console.log('Fetching products for PO:', purchaseOrders[0].po_number);
-      purchaseOrderProducts = await connection.getPurchaseOrderProducts({
+      purchaseOrderProducts = await purchaseOrderProductsService.getPurchaseOrderProducts({
         po_number: purchaseOrders[0].po_number
       });
       console.log('Products result:', purchaseOrderProducts);
@@ -4769,28 +4980,29 @@ app.use((err, req, res, next) => {
 //   console.log('a user connected', socket.id)
 // })
 
-// Initialize database connection
-// const dbConfig = {
-//   host: process.env.DB_HOST,
-//   user: process.env.DB_USER,
-//   password: process.env.DB_PASSWORD,
-//   database: process.env.DB_DATABASE || 'procurementtracker',
-//   charset: "utf8mb4"
-// };
-
-// DatabaseConnection.connect(dbConfig).then(() => {
-//   console.log('Database connection established successfully');
-// }).catch((err) => {
-//   console.error('Failed to connect to database:', err);
-//   process.exit(1);
-// });
-
 // ENDOF ExpressJS
 server.on('error', (err) => {
   console.error('Server error:', err);
 });
 
-server.listen(SERVER_PORT, '0.0.0.0', () => {
-  // logger.info(`Server running on port ${SERVER_PORT}`);
-  console.log('Server started on', SERVER_PORT);
-});
+async function startServer() {
+  try {
+    await connection.connect({
+      host: process.env.DB_HOST,
+      port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_DATABASE || 'procurementtracker',
+      charset: 'utf8mb4'
+    });
+  } catch (err) {
+    console.error('Failed to initialize database connection:', err);
+    process.exit(1);
+  }
+
+  server.listen(SERVER_PORT, '0.0.0.0', () => {
+    console.log(`Server started on port ${SERVER_PORT}. Database: ${process.env.DB_DATABASE} `);
+  });
+}
+
+startServer();

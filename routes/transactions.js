@@ -1,8 +1,7 @@
 const express = require('express');
-const https = require('https');
-
-const connection = require('../admin/database');
-const { route } = require('./root');
+const DatabaseConnection = require('../admin/database/connection');
+const Transactions = require('../admin/database/Transactions');
+const transactionsService = new Transactions(DatabaseConnection);
 
 const router = express.Router();
 
@@ -16,10 +15,7 @@ router.get('/transactions', async (req, res) => {
         // if (role) filters.role = role;
         // if (department) filters.department = department;
         
-        const filter = {'JSON_UNQUOTE(JSON_EXTRACT(prepared_by, \'$.name\'))': name}
-        // console.log({filter})
-        // Pass filters to your DB function
-        const transactions = await connection.getTransactions(filter);
+        const transactions = await transactionsService.getByPreparedByName(name);
         // Send the filtered and safe employee data as JSON response
         res.json(transactions);
     } catch (error) {
@@ -31,7 +27,7 @@ router.get('/transactions', async (req, res) => {
 router.get('/transactions/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const transaction = await connection.getTransactionById(id);
+        const transaction = await transactionsService.getTransactionById(id);
         console.log({transaction})
         if (transaction.length > 0) {
             res.json(transaction);

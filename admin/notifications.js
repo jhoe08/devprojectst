@@ -1,6 +1,8 @@
 const nodemailer = require('nodemailer');
-const connection = require('./database');
+const DatabaseConnection = require('./database/connection');
+const Notifications = require('./database/Notifications');
 const moment = require('moment');
+const notifications = new Notifications(DatabaseConnection);
 
 // Email transporter setup (reuse from app.js)
 const transporter = nodemailer.createTransport({
@@ -40,7 +42,7 @@ async function sendInAppNotification({ message, link, component, concerning }) {
     concerning,
     created_at: moment().format('YYYY-MM-DD HH:mm:ss')
   };
-  return connection.postNotifications(JSON.stringify(notificationPayload));
+  return notifications.postNotifications(JSON.stringify(notificationPayload));
 }
 
 /**

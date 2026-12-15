@@ -3,7 +3,16 @@
  console.log('DEPARTMENT', DEPARTMENT)
   let { directors, divisions } = JSON.parse(DEPARTMENT)
   const { firstname, experience } = SESSION_USER
-  const { lists } = JSON.parse(experience)
+
+    let exp = parseExperience(experience);
+
+    if (typeof exp === 'string') {
+        exp = exp.trim().replace(/^'+|'+$/g, '');  // strip stray wrapping quotes
+        exp = JSON.parse(exp);
+        if (typeof exp === 'string') exp = JSON.parse(exp); // double-encoded case
+    }
+
+  const lists = exp?.lists;
     let {
         office = null,
         salary = 0,
@@ -74,10 +83,31 @@
                                 if (user.archive !== 1) {
                                 
                                     var {firstname, lastname, middlename, extname, birthdate, experience, username, password, employeeid}=user 
-                                    var { lists }=experience ? JSON.parse(experience) : {} 
-                                    if (lists) { 
-                                        var { office, division, section, salary, status, enddate, position, startdate, employment, arrangements }=lists[0]; 
-                                    } 
+                                   
+                                    let exp = parseExperience(experience);
+
+                                    if (typeof exp === 'string') {
+                                        exp = exp.trim().replace(/^'+|'+$/g, '');  // strip stray wrapping quotes
+                                        exp = JSON.parse(exp);
+                                        if (typeof exp === 'string') exp = JSON.parse(exp); // double-encoded case
+                                    }
+
+                                    const lists = exp?.lists;
+                                    if (Array.isArray(lists) && lists.length > 0) {
+                                    const {
+                                        office = '',
+                                        division: div = '',
+                                        section: sec = '',
+                                        salary,
+                                        startdate,
+                                        enddate,
+                                        position,
+                                        employment,
+                                    } = lists[0];
+
+                                    section = sec;
+                                    division = div;
+                                    }
                                     var today=moment() 
                                     var age=today.diff(birthdate, 'years' ) 
                             %>

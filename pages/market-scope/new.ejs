@@ -1,6 +1,43 @@
-<% %>
+<% 
+    let update = false; 
+    let uniqueId = null;
 
-    <form id="marketScopeForm" class="card">
+    let prepared_name_designation = null;
+    let reviewed_name_designation = null;
+
+    let activity_consultations, activity_summits, activity_reports, activity_brochures, activity_price_sourcing, activity_philgeps, activity_other = '';
+    
+    let project_title, estimated_budget, reference_number, date_conducted, end_user_unit, expected_delivery, consultations_with_suppliers, participation_in_summits, review_reports, review_brochures, price_sourcing, use_philgeps_data, other_activity, documentation, prepared_by_name, prepared_by_position, prepared_by_date, prepared_by_signature, reviewed_by_name, reviewed_by_position, reviewed_by_date, reviewed_by_signature, created_at, updated_at;
+    
+    if (typeof options !== 'undefined' && options) {
+
+        ({ update, uniqueId } = options);
+
+        ({ project_title, estimated_budget, reference_number, date_conducted, end_user_unit, expected_delivery, consultations_with_suppliers, participation_in_summits, review_reports, review_brochures, price_sourcing, use_philgeps_data, other_activity, documentation, prepared_by_name, prepared_by_position, prepared_by_date, prepared_by_signature, reviewed_by_name, reviewed_by_position, reviewed_by_date, reviewed_by_signature, created_at, updated_at } = results);
+
+    }
+
+    if (update) {
+        expected_delivery = moment(expected_delivery).format('YYYY-MM-DD');
+
+        activity_consultations = consultations_with_suppliers
+        activity_summits = participation_in_summits
+        activity_reports = review_reports
+        activity_brochures = review_brochures
+        activity_price_sourcing = price_sourcing
+        activity_philgeps = use_philgeps_data
+        activity_other = other_activity
+
+        prepared_name_designation = `${prepared_by_name}, ${prepared_by_position}`;
+        reviewed_name_designation = `${reviewed_by_name}, ${reviewed_by_position}`
+
+        prepared_by_date = moment(prepared_by_date).format('YYYY-MM-DD');
+        reviewed_by_date = moment(reviewed_by_date).format('YYYY-MM-DD');
+    }
+   
+%>
+
+    <form id="marketScopeForm" class="card" data-update="<%= update %>">
         <section aria-labelledby="context">
             <p>
                 This confirms that market scoping activities were conducted in accordance with Section 10 of Republic
@@ -15,25 +52,25 @@
                 <div>
                     <label for="projectTitle">Project title</label>
                     <input id="projectTitle" name="projectTitle" type="text"
-                        placeholder="e.g., Procurement of ICT Equipment FY2026" />
+                        placeholder="e.g., Procurement of ICT Equipment FY2026" value="<%= update ? project_title : '' %>" />
                 </div>
                 <div>
                     <label for="estimatedBudget">Estimated Budget</label>
-                    <input id="estimatedBudget" name="estimatedBudget" data-type="number" type="text" placeholder="e.g., 100,000,000.00" />
+                    <input id="estimatedBudget" name="estimatedBudget" data-type="number" type="text" placeholder="e.g., 100,000,000.00" value="<%= update ? estimated_budget : '' %>" />
                 </div>
                 <div>
                     <label for="endUser">End-user / implementing unit</label>
-                    <input id="endUser" name="endUser" type="text" placeholder="e.g., ICT Unit, RFO VII" />
+                    <input id="endUser" name="endUser" type="text" placeholder="e.g., ICT Unit, RFO VII" value="<%= update ? end_user_unit : '' %>" />
                 </div>
                 <div>
                     <label for="periodOfMarketScoping">Period of Market Scoping</label>
                     <input id="periodOfMarketScoping" name="periodOfMarketScoping" type="text"
-                        placeholder="e.g., January - February, 2026" />
+                        placeholder="e.g., 08/2026 - 09/2026" value="<%= update ? date_conducted : '' %>" />
                 </div>
                 <div>
                     <label for="expectedDateOfDelivery">Expected date of Delivery</label>
                     <input id="expectedDateOfDelivery" name="expectedDateOfDelivery" type="date"
-                        placeholder="e.g., January 2026" />
+                        placeholder="01/01/2021" value="<%= expected_delivery %>" />
                 </div>
             </div>
         </section>
@@ -49,53 +86,53 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td><input type="checkbox" id="a1" name="activity_consultations" /></td>
+                        <td><input type="checkbox" id="a1" name="activity_consultations" <%= activity_consultations ? 'checked' : '' %>/></td>
                         <td><label for="a1">Consultations with suppliers / contractors / consultants / professional
                                 associations or industry groups</label></td>
                         <td>
-                            <%- include('../../views/partials/ms-documentation', { data: ['consultations_with_suppliers', ["Highlights of consultations or meetings","Proof of attendance", "Reports", "Summaries", "Screenshots", "Brochures", "Publications", "Price quotations", "Canvass sheets", "Market Analysis Report or similar documents"]]}) %>
+                            <%- include('../../views/partials/ms-documentation', { data: ['consultations_with_suppliers', ["Highlights of consultations or meetings","Proof of attendance", "Reports", "Summaries", "Screenshots", "Brochures", "Publications", "Price quotations", "Canvass sheets", "Market Analysis Report or similar documents"]], values: consultations_with_suppliers }) %>
                         </td>
                     </tr>
                     <tr>
-                        <td><input type="checkbox" id="a2" name="activity_summits" /></td>
+                        <td><input type="checkbox" id="a2" name="activity_summits" <%= activity_summits ? 'checked' : '' %>/></td>
                         <td><label for="a2">Participation in summits, fora, or conferences</label></td>
                         <td>
-                            <%- include('../../views/partials/ms-documentation', { data: ['participation_in_summits', ["Highlights of consultations or meetings","Proof of attendance", "Reports"]]}) %>
+                            <%- include('../../views/partials/ms-documentation', { data: ['participation_in_summits', ["Highlights of consultations or meetings","Proof of attendance", "Reports"]], values: participation_in_summits }) %>
                         </td>
                     </tr>
                     <tr>
-                        <td><input type="checkbox" id="a3" name="activity_reports" /></td>
+                        <td><input type="checkbox" id="a3" name="activity_reports" <%= activity_reports ? 'checked' : '' %>/></td>
                         <td><label for="a3">Review of technical, financial, or market/scientific reports</label></td>
                         <td>
-                            <%- include('../../views/partials/ms-documentation', { data: ['review_reports', ["Reports", "Summaries", "Screenshots", "Brochures", "Publications", "Market Analysis Report or similar documents", "Online product reviews"]]}) %>
+                            <%- include('../../views/partials/ms-documentation', { data: ['review_reports', ["Reports", "Summaries", "Screenshots", "Brochures", "Publications", "Market Analysis Report or similar documents", "Online product reviews"]], values: review_reports }) %>
                         </td>
                     </tr>
                     <tr>
-                        <td><input type="checkbox" id="a4" name="activity_brochures" /></td>
+                        <td><input type="checkbox" id="a4" name="activity_brochures" <%= activity_brochures ? 'checked' : '' %>/></td>
                         <td><label for="a4">Review of product/service brochures, marketing materials, industry
                                 journals/publications, or related materials</label></td>
                         <td>
-                            <%- include('../../views/partials/ms-documentation', { data: ['review_brochures', ["Reports", "Summaries", "Screenshots", "Brochures", "Publications", "Online product reviews"]]}) %>
+                            <%- include('../../views/partials/ms-documentation', { data: ['review_brochures', ["Reports", "Summaries", "Screenshots", "Brochures", "Publications", "Online product reviews"]], values: review_brochures}) %>
                         </td>
                     </tr>
                     <tr>
-                        <td><input type="checkbox" id="a5" name="activity_price_sourcing" /></td>
+                        <td><input type="checkbox" id="a5" name="activity_price_sourcing" <%= activity_price_sourcing ? 'checked' : '' %>/></td>
                         <td><label for="a5">Price sourcing for quotations or cost estimates from suppliers, contractors,
                                 or
                                 consultants</label></td>
                         <td>
-                            <%- include('../../views/partials/ms-documentation', { data: ['price_sourcing', ["Price quotations", "Canvass sheets", "Online product reviews"]]}) %>
+                            <%- include('../../views/partials/ms-documentation', { data: ['price_sourcing', ["Price quotations", "Canvass sheets", "Online product reviews"]], values: price_sourcing}) %>
                         </td>
                     </tr>
                     <tr>
-                        <td><input type="checkbox" id="a6" name="activity_philgeps" /></td>
+                        <td><input type="checkbox" id="a6" name="activity_philgeps" <%= activity_philgeps ? 'checked' : '' %>/></td>
                         <td><label for="a6">Use of data from PhilGEPS or agency websites</label></td>
                         <td>
-                            <%- include('../../views/partials/ms-documentation', { data: ['use_philgeps_data', ["Reports", "Summaries", "Screenshots", "Price quotations", "Canvass sheets", "PhilGEPS postings", "Online product reviews"]]}) %>
+                            <%- include('../../views/partials/ms-documentation', { data: ['use_philgeps_data', ["Reports", "Summaries", "Screenshots", "Price quotations", "Canvass sheets", "PhilGEPS postings", "Online product reviews"]], values: use_philgeps_data }) %>
                         </td>
                     </tr>
                     <tr>
-                        <td><input type="checkbox" id="a7" name="activity_other" /></td>
+                        <td><input type="checkbox" id="a7" name="activity_other" <%= activity_other ? 'checked' : '' %>/></td>
                         <td><label for="a7">Other analogous market scoping activity/ies undertaken</label></td>
                         <td>
                             <textarea name="other_docs"
@@ -136,11 +173,11 @@
             <div class="sig">
                 <label for="preparedBy">Prepared by</label>
                 <input data-dialog="false" data-type="employees" data-show="firstname, lastname, experience"
-                    id="preparedBy" name="preparedBy" type="text" placeholder="Name, Position" />
+                    id="preparedBy" name="preparedBy" type="text" placeholder="Name, Position" value="<%= prepared_name_designation %>"/>
                 <div class="grid" style="margin-top:8px;">
                     <div>
                         <label for="preparedDate">Date</label>
-                        <input id="preparedDate" name="preparedDate" type="date" value="<%= moment() %>" />
+                        <input id="preparedDate" name="preparedDate" type="date" value="<%= prepared_by_date %>" />
                     </div>
                     <div>
                         <label for="preparedSignature">Signature/Initials</label>
@@ -151,11 +188,11 @@
             </div>
             <div class="sig">
                 <label for="reviewedBy">Reviewed/validated by</label>
-                <input id="reviewedBy" name="reviewedBy" type="text" placeholder="Name, Position" />
+                <input id="reviewedBy" name="reviewedBy" type="text" placeholder="Name, Position" value="<%= reviewed_name_designation %>"/>
                 <div class="grid" style="margin-top:8px;">
                     <div>
                         <label for="reviewedDate">Date</label>
-                        <input id="reviewedDate" name="reviewedDate" type="date" />
+                        <input id="reviewedDate" name="reviewedDate" type="date" value="<%= reviewed_by_date %>" />
                     </div>
                     <div>
                         <label for="reviewedSignature">Signature/Initials</label>

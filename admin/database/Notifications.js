@@ -1,5 +1,7 @@
 const DatabaseConnection = require('./DatabaseConnection');
 
+const { TableRepository } = require('./TableRepository');
+
 class Notifications {
     constructor(db) {
         this.db = db;
@@ -19,10 +21,18 @@ class Notifications {
         );
     }
 
-    async getByUserId(userId, limit = 10) {
+    async postNotifications(data) {
+        const notification = typeof data === 'string' ? JSON.parse(data) : { ...data };
+        const now = new Date();
+        notification.created_at = now;
+        notification.updated_at = now;
+        return new TableRepository(this.db, 'notifications').insert(notification);
+    }
+
+    async getById(id) {
         return this.db.query(
-            'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
-            [userId, limit]
+            'SELECT * FROM notifications WHERE id = ? ORDER BY created_at DESC',
+            [id]
         );
     }
 
@@ -47,14 +57,14 @@ class Notifications {
         );
     }
 
-    async retrieveNotifications(userId = null, limit = 10) {
+    async getAll(userId = null, limit = 10) {
         let query = 'SELECT * FROM notifications';
         const params = [];
 
-        if (userId !== null && userId !== undefined) {
-            query += ' WHERE user_id = ?';
-            params.push(userId);
-        }
+        // if (userId !== null && userId !== undefined) {
+        //     query += ' WHERE user_id = ?';
+        //     params.push(userId);
+        // }
 
         query += ' ORDER BY created_at DESC';
 

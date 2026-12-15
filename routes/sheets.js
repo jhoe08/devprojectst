@@ -1,10 +1,22 @@
 const express = require('express');
 const https = require('https');
 
-const connection = require('../admin/database_backup');
-
 const router = express.Router();
 const { google } = require('googleapis');
+const DatabaseConnection = require('../admin/database/connection');
+const Settings = require('../admin/database/Settings');
+const Employees = require('../admin/database/Employees');
+const Suppliers = require('../admin/database/Suppliers');
+const MarketScoping = require('../admin/database/MarketScoping');
+const Transactions = require('../admin/database/Transactions');
+const TableAccess = require('../admin/database/TableAccess');
+
+const settings = new Settings(DatabaseConnection);
+const employees = new Employees(DatabaseConnection);
+const suppliers = new Suppliers(DatabaseConnection);
+const marketScoping = new MarketScoping(DatabaseConnection);
+const transactions = new Transactions(DatabaseConnection);
+const tableAccess = new TableAccess(DatabaseConnection);
 
 const SCOPES = ['https://www.googleapis.com/auth/spreadsheets.readonly'];
 // const clientEmail = process.env.GOOGLE_SHEETS_CLIENT_EMAIL;
@@ -44,7 +56,7 @@ router.get('/sheets', async (req, res) => {
   const { sheetId, range } = req.query;
   // const apiKey = process.env.GOOGLE_SHEETS_API_KEY;
 
-  const result = await connection?.getSettingByKey('integration_api_key');
+  const result = await settings.getSettingByKey('integration_api_key');
   const row = Array.isArray(result) ? result[0] : result;
   const apiKey = row?.value;
 
@@ -104,7 +116,7 @@ router.post('/dialog/list', async (req, res) => {
         const sheetId = params.sheetId || '1alv_rcdABMcTuS7q5OBez9_CDboToPvmjXNRn2GI9pM'
         const range = params.range || 'ALL CURRENT'
 
-        const apiKeyRow = await connection.getSettingByKey('integration_api_key')
+        const apiKeyRow = await settings.getSettingByKey('integration_api_key')
         const apiKeyObj = Array.isArray(apiKeyRow) ? apiKeyRow[0] : apiKeyRow
         const apiKey = apiKeyObj && apiKeyObj.value
         if (!apiKey) throw new Error('Missing Google Sheets API key')
@@ -153,23 +165,21 @@ router.post('/dialog/list', async (req, res) => {
         break
       }
       case 'employees':
-        rows = await connection.getEmployees(Object.keys(params || {}).length ? JSON.stringify(params) : undefined)
+        rows = await employees.getEmployees(params)
         break
       case 'suppliers':
-        rows = await connection.getSuppliers(Object.keys(params || {}).length ? JSON.stringify(params) : undefined)
+        rows = await suppliers.getSuppliers(params)
         break
       case 'market_scopes':
       case 'market-scopes':
       case 'market_scope':
-        rows = await connection.getMarketScopes(Object.keys(params || {}).length ? JSON.stringify(params) : undefined)
+        rows = await marketScoping.getMarketScopes(params)
         break
       case 'transactions':
-        rows = await connection.getTransactions(Object.keys(params || {}).length ? JSON.stringify(params) : undefined)
+        rows = await transactions.getTransactions(params)
         break
       default:
-        // Fallback: try generic retrieve by table name
-        // If params is an object, pass it directly as the where clause
-        rows = await connection.retrieveData(type, '*', Object.keys(params || {}).length ? params : undefined)
+        rows = await tableAccess.retrieveData(type, '*', params)
         break
     }
 

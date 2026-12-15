@@ -86,7 +86,7 @@
 
                     // console.log({fundAllocations})
 
-                    const { lists, getCurrentStep, getDetails, getTitleByTransaction, getStageByTransaction } = STEPS
+                    const { lists, getCurrentStep, getDetails, getTitleByTransaction, getPeriodByTransaction, getStageByTransaction } = STEPS
 
 
                     let current_step = getCurrentStep(steps, product_id)
@@ -101,9 +101,21 @@
                     const isComplete = current_step_number >= COMPLETION_STEP;
 
 
+                    const isPending = current_step?.status === 'pending';
+                    const createdStep = current_step?.created_at;
+                    const period    = getPeriodByTransaction(transactions[i], current_step_number) || 0;
+                    // Compare calendar days, not 24-hour blocks, so the result doesn't depend on the time of day
+                    const elapsed   = moment().startOf('day').diff(moment(createdStep).startOf('day'), 'days');
+
+                    let badge = null;
+                    if (isPending && period > 0) {
+                        if (elapsed > period) {        badge = { cls: 'badge-danger',  text: 'Overdue',   blink: true }; }
+                        else if (elapsed === period) { badge = { cls: 'badge-warning', text: 'Due Today', blink: false }; }
+                    }
+
                 %>
                 
-                <tr 
+                <tr
                     data-steps="<%= JSON.stringify(current_step) %>" 
                     data-current-steps="<%= current_step_number %>" 
                     data-step-title="<%= current_step_title %>"
@@ -112,15 +124,22 @@
                     data-user-division="<%= userDivision %>"
                     data-user-section="<%= userSection %>"
                     >
-                    
                     <td data-head="Product ID"><%= trackerid %></td>
-                    <td data-head="Notice Title">
+                    <td data-head="Notice Title" data-meta="<%=  %>">
                     <%= bid_notice_title %>
                     <%- include('../../../views/partials/progress', {length: 30, progress: current_step_number, title: current_step_title }) %>
                     </td>
                     <td data-head="Requistioner"><%= requisitioner %></td>
                     <td data-head="Division"><%= division %></td>
-                    <td data-head="PR Date" data-value="<%= moment(pr_date).format('Do MMM YYYY') %>" data-order="<%= moment(pr_date).unix(); %>"><%= date %></td>
+                    <td data-head="PR Date" data-value="<%= moment(pr_date).format('Do MMM YYYY') %>" data-order="<%= moment(pr_date).unix(); %>">
+                        <% if (badge) { %>
+                            <div class="badge <%= badge.cls %> text-white <%= badge.blink ? 'blink' : '' %>">
+                            <%= badge.text %>
+                            </div>
+                        <% } else { %>
+                            <%= date %>
+                        <% } %>
+                    </td>
                     <td data-head="Budget" data-budget="<%= budget %>" data-typeOf="<%= typeof budget %>" class="align-right"><%= budget %></td>
                     <td data-head="Fund Sources"><%= fundAllocations || '' %></td>
                     <td data-head="Codes"><%- trans_code -%></td>

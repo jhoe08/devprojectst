@@ -1,5 +1,5 @@
 // Mysql connection configuration
-let mysql = require('mysql');
+let mysql = require('mysql2');
 let moment = require('moment')
 const misc = require("./misc")
 const { newResponsiblePersonAtStages } = require("./const/stages")

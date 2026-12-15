@@ -136,6 +136,8 @@ table.dataTable {
 }
 
 .form-group-select {
+  overflow: visible;
+
   &.form-group-default {
     padding: 0;
 
@@ -151,6 +153,16 @@ table.dataTable {
     padding-top: 7px;
     padding-left: 12px;
     padding-right: 12px;
+  }
+
+  .ts-wrapper {
+    margin-top: 0;
+
+    .ts-control {
+      border: 0;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
   }
 }
 
@@ -172,4 +184,15 @@ table.dataTable {
 
 .main-panel > .container .alert  {
   margin: 30px 30px 0px;
+}
+
+/* Blink */
+
+.blink {
+    animation: blink 1.2s infinite;
+}
+
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
 }

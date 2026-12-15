@@ -3,11 +3,11 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const flash = require('connect-flash');
-const https = require('https');
 const MySQLStore = require('express-mysql-session')(session);
 
-const connection = require('../admin/database_backup');
-const { route } = require('./root');
+const DatabaseConnection = require('../admin/database/connection');
+const DisbursementVouchers = require('../admin/database/DisbursementVouchers');
+const disbursementVouchersService = new DisbursementVouchers(DatabaseConnection);
 
 const router = express.Router();
 
@@ -31,7 +31,7 @@ router.use(flash());
 
 router.get('/checkPayments/:id', async (req, res) => {
     try {
-        const disbursementVouchers = await connection.getDisbursementVouchers({ dv_number: req.params.id })
+        const disbursementVouchers = await disbursementVouchersService.getDisbursementVouchers({ dv_number: req.params.id })
         req.flash('info', 'Drafted disbursement voucher successfully!');
         return res.json(disbursementVouchers);
     } catch (error) {

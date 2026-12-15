@@ -1,3 +1,8 @@
+v2.11.3
+- updated* databases connection structure
+- added* reglimentatory period each steps
+- updated* storeGuestToken function
+
 v2.10.6
 - updated* Cloudflared updated to latest
 - removed* readonly attribute from preparedby and reviewedby fields

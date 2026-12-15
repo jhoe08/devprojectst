@@ -3,7 +3,7 @@
 <% var {employeeid, firstname, lastname, middlename, extname, birthdate, experience, username, contacts} = employee %>
 <% 
 
-    var { lists } = JSON.parse(experience)
+    var { lists } = experience;
     let {
       office = null,
       salary = 0,
@@ -31,7 +31,7 @@
 
 
  if(contacts) {
-    var {email, mobile} = JSON.parse(contacts)
+    var {email, mobile} = contacts
  }
  
  %>
@@ -126,7 +126,7 @@
                             <ul class="list-unstyled timeline-sm">
                             <% if(experience) { %> 
                                 <% 
-                                var { lists } = JSON.parse(experience)
+                                var { lists } = experience;
                                     for(var i=0; i < lists?.length; i++) { 
                                     
                                         var { office:perOffice, salary: perSalary, startdate: perStartdate, enddate: perEnddate, position: perPosition, division: perDivision, banner: perBanner } = lists[i]

@@ -1,117 +1,72 @@
-const mysql = require('mysql');
+const mysql = require('mysql2/promise');
 
 class DatabaseConnection {
     constructor() {
-        this.connection = null;
+        this.pool = null;
     }
 
     async connect(config) {
-        return new Promise((resolve, reject) => {
-            this.connection = mysql.createConnection(config);
-
-            this.connection.connect((err) => {
-                if (err) {
-                    console.error('Database connection failed:', err);
-                    reject(err);
-                } else {
-                    console.log('Database connected successfully');
-                    resolve(this.connection);
-                }
+        try {
+            // Create a pool instead of a single connection
+            this.pool = mysql.createPool({
+                ...config,
+                waitForConnections: true,
+                connectionLimit: 10,   // adjust based on expected load
+                queueLimit: 0,
+                charset: "utf8mb4"
             });
-        });
+
+            const connection = await this.pool.getConnection();
+            connection.release();
+
+            console.log('Database pool created successfully');
+            return this.pool;
+        } catch (err) {
+            if (this.pool) {
+                const pool = this.pool;
+                this.pool = null;
+                try {
+                    await pool.end();
+                } catch (cleanupError) {
+                    console.error('Error closing failed database pool:', cleanupError);
+                }
+            }
+            console.error('Database connection failed:', err);
+            throw err;
+        }
     }
 
     async disconnect() {
-        if (this.connection) {
-            return new Promise((resolve, reject) => {
-                this.connection.end((err) => {
-                    if (err) {
-                        reject(err);
-                    } else {
-                        console.log('Database disconnected');
-                        resolve();
-                    }
-                });
-            });
+        if (this.pool) {
+            try {
+                await this.pool.end();
+                console.log('Database pool closed');
+            } catch (err) {
+                console.error('Error closing pool:', err);
+                throw err;
+            }
         }
     }
 
     // Helper method to execute queries
     async executeQuery(sql, values = []) {
-        return new Promise((resolve, reject) => {
-            this.connection.query(sql, values, (err, results) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve(results);
-                }
-            });
-        });
+        try {
+            if (!this.pool) {
+                throw new Error('Database pool is not initialized. Call connect() before querying.');
+            }
+
+            const [results] = await this.pool.query(sql, values);
+            return results;
+        } catch (err) {
+            console.error('Query failed:', err);
+            throw err;
+        }
     }
 
     async query(sql, values = []) {
         return this.executeQuery(sql, values);
     }
 
-    // // User operations
-    // async createUser(data) {
-    //     const sql = 'INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, NOW())';
-    //     const values = [data.name, data.email, data.password];
-    //     return await this.executeQuery(sql, values);
-    // }
-
-    // async findUser(query) {
-    //     let sql = 'SELECT * FROM users WHERE ';
-    //     const conditions = [];
-    //     const values = [];
-
-    //     if (query.email) {
-    //         conditions.push('email = ?');
-    //         values.push(query.email);
-    //     }
-    //     if (query.id) {
-    //         conditions.push('id = ?');
-    //         values.push(query.id);
-    //     }
-
-    //     sql += conditions.join(' AND ');
-    //     sql += ' LIMIT 1';
-
-    //     const results = await this.executeQuery(sql, values);
-    //     return results[0] || null;
-    // }
-
-    // // Product operations
-    // async createProduct(data) {
-    //     const sql = 'INSERT INTO products (name, description, price, created_at) VALUES (?, ?, ?, NOW())';
-    //     const values = [data.name, data.description, data.price];
-    //     return await this.executeQuery(sql, values);
-    // }
-
-    // async findProducts(query = {}) {
-    //     let sql = 'SELECT * FROM products';
-    //     const conditions = [];
-    //     const values = [];
-
-    //     if (query.name) {
-    //         conditions.push('name LIKE ?');
-    //         values.push(`%${query.name}%`);
-    //     }
-    //     if (query.price_min) {
-    //         conditions.push('price >= ?');
-    //         values.push(query.price_min);
-    //     }
-    //     if (query.price_max) {
-    //         conditions.push('price <= ?');
-    //         values.push(query.price_max);
-    //     }
-
-    //     if (conditions.length > 0) {
-    //         sql += ' WHERE ' + conditions.join(' AND ');
-    //     }
-
-    //     return await this.executeQuery(sql, values);
-    // }
 }
 
 module.exports = DatabaseConnection;

@@ -69,6 +69,8 @@
     <!-- Intro.js CSS -->
     <link rel="stylesheet" href="/introjs/introjs.min.css">
     
+    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
   
     
       
@@ -85,14 +87,33 @@
       
   </head>
 
-  <body class='<%= hasAllowedRole(["SuperAdmin"]) ? "superclass" : "" %> <%= SESSION_USER ? "userLogged" : ""%>' data-env="<%= ENVIRONMENT %>" data-testmode="<%= TEST_MODE %> %>">
+  <body 
+    class="<%= hasAllowedRole(['SuperAdmin']) ? 'superclass' : '' %> <%= SESSION_USER ? 'userLogged' : '' %>" 
+    data-env="<%= ENVIRONMENT %>" 
+    data-testmode="<%= TEST_MODE %>">
+
 
 <% 
-  const { divisions } = JSON.parse(DEPARTMENT)
-
   if(SESSION_USER){
     const { employeeid, username, firstname, lastname, middlename, experience, roles } = SESSION_USER;
-    const { lists } = JSON.parse(experience || '{"lists": [{"office": "Pending", "salary": "", "status": true, "enddate": "present", "section": "Pending", "division": "Pending", "position": "Pending", "startdate": "2025-10-28", "employment": "Contract of Service (COS)", "arrangements": "On-site"}]}');
+    const defaultExperience = {
+      lists: [{
+        office: "Pending",
+        salary: "",
+        status: true,
+        enddate: "present",
+        section: "Pending",
+        division: "Pending",
+        position: "Pending",
+        startdate: "2025-10-28",
+        employment: "Contract of Service (COS)",
+        arrangements: "On-site"
+      }]
+    };
+    const experienceData = typeof experience === 'string'
+      ? JSON.parse(experience || JSON.stringify(defaultExperience))
+      : (experience || defaultExperience);
+    const { lists } = experienceData;
 
     let {
       office = null,
